@@ -8,7 +8,8 @@
 #       iwr https://raw.githubusercontent.com/ehalsey/minecraft-stuff/main/setup.ps1 -OutFile "$env:TEMP\mc-setup.ps1"; & "$env:TEMP\mc-setup.ps1"
 #
 # Params (all optional; without them it asks interactively):
-#   -SyncLocation <path>  shared folder to remember (USB, network share, OneDrive, ...)
+#   -SyncLocation <path>  shared folder to remember. Default:
+#                         %OneDriveConsumer%\Scratch\minecraft (personal OneDrive, not work)
 #   -NoTask               don't register the scheduled backup task
 #   -NoPrompt             non-interactive: install + task + given -SyncLocation, no questions
 param(
@@ -88,17 +89,56 @@ if ($registerTask) {
     }
 }
 
+# Personal OneDrive (...\OneDrive\Scratch\minecraft), never the work OneDrive.
+# $env:OneDrive is the ACTO folder on a PC signed into both.
+function Get-PersonalMinecraftFolder {
+    $personal = $env:OneDriveConsumer
+    if (-not $personal) {
+        $candidate = Join-Path $env:USERPROFILE 'OneDrive'
+        if ((Test-Path $candidate) -and ($candidate -ne $env:OneDriveCommercial)) {
+            $personal = $candidate
+        }
+    }
+    if (-not $personal) { return $null }
+    return (Join-Path $personal 'Scratch\minecraft')
+}
+
+# A remembered path wins, except a bare OneDrive root. That was the old default
+# and on this PC it is the work (ACTO) OneDrive. A chosen subfolder still wins.
+function Get-RememberedSyncLocation($syncFile) {
+    if (-not (Test-Path $syncFile)) { return $null }
+    $saved = (Get-Content $syncFile -Raw).Trim()
+    if (-not $saved) { return $null }
+    $bareRoots = @(
+        $env:OneDrive,
+        $env:OneDriveConsumer,
+        $env:OneDriveCommercial
+    ) | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') } | Select-Object -Unique
+    if ($bareRoots -contains $saved.TrimEnd('\')) { return $null }
+    return $saved
+}
+
 # --- remember a shared sync location -------------------------------------------
 $syncFile = Join-Path $dest 'sync-location.txt'
-if (-not $SyncLocation -and -not $NoPrompt) {
-    Write-Host ''
-    Write-Host 'Shared folder both computers can see, for moving worlds between them.'
-    Write-Host 'A USB drive, a network share, or a cloud-synced folder. Examples:'
-    Write-Host '  E:\    \\NAS\minecraft    (or your OneDrive folder)'
-    $existing = ''
-    if (Test-Path $syncFile) { $existing = (Get-Content $syncFile -Raw).Trim() }
-    if ($existing) { Write-Host "Currently remembered: $existing" -ForegroundColor DarkGray }
-    $SyncLocation = Read-Host 'Path to remember (or Enter to skip)'
+if (-not $SyncLocation) {
+    $SyncLocation = Get-RememberedSyncLocation $syncFile
+    if (-not $SyncLocation) { $SyncLocation = Get-PersonalMinecraftFolder }
+    if (-not $NoPrompt) {
+        Write-Host ''
+        Write-Host 'Shared folder both computers can see, for moving worlds between them.'
+        Write-Host 'A USB drive, a network share, or a cloud-synced folder.'
+        Write-Host 'Default is your personal OneDrive (not the work / ACTO OneDrive):'
+        Write-Host '  %OneDriveConsumer%\Scratch\minecraft'
+        if ($SyncLocation) {
+            Write-Host "Press Enter to use: $SyncLocation" -ForegroundColor DarkGray
+            $entered = Read-Host 'Path'
+            if ($entered) { $SyncLocation = $entered.Trim() }
+        }
+        else {
+            $entered = Read-Host 'Path to remember (or Enter to skip)'
+            if ($entered) { $SyncLocation = $entered.Trim() }
+        }
+    }
 }
 if ($SyncLocation) {
     Set-Content -Path $syncFile -Value $SyncLocation

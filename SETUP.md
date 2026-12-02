@@ -6,9 +6,13 @@ can pick up where you left off on another PC.
 ## What you get
 
 - **Automatic backups** every 15 minutes while you play — timestamped `.zip` "restore
-  points," each with a stable ID like `#47`.
-- **Restore** any point interactively (a safety snapshot of your current world is taken first).
-- **Sync** your worlds between computers through a shared folder.
+  points," each with a stable ID like `#47`. Each point includes the worlds and the Xaero
+  data that lives outside them: waypoints, the explored world map, and Xaero settings.
+- **Restore** any point interactively (a safety snapshot of your current worlds and Xaero
+  data is taken first). Older points that contain only the worlds still restore; those leave
+  the map pins as they are.
+- **Sync** your worlds between computers through a shared folder. The default is your
+  personal OneDrive, `Scratch\minecraft` — not the work OneDrive.
 
 Covers both installs: **main** (`.minecraft`, 26.1.2) and **ai** (`.minecraft-ai`, 1.21.1).
 
@@ -27,9 +31,11 @@ The setup will:
 
 1. Install all scripts to `%APPDATA%\.minecraft\backups\`.
 2. Ask to register the **15-minute auto-backup task** — say **Y**.
-3. Ask for a **shared folder** to remember for syncing — enter a path both computers can
-   reach: a USB drive `E:\`, a network share `\\NAS\minecraft`, or your OneDrive folder.
-   (Press Enter to skip; you can add it later by re-running setup.)
+3. Ask for a **shared folder** to remember for syncing. Press Enter to accept the default:
+   your personal OneDrive at `%OneDriveConsumer%\Scratch\minecraft`. That is not the work
+   OneDrive (`OneDrive - A CTO, LLC`, which is what `%OneDrive%` points at on a PC signed
+   into both). A USB drive `E:\` or a network share `\\NAS\minecraft` still works if you
+   type one.
 
 Do this on **each** computer you play on, pointing them all at the **same** shared folder.
 
@@ -46,6 +52,11 @@ Do this on **each** computer you play on, pointing them all at the **same** shar
   current world first, then rolls back.
 
 ## 3. Move to another computer
+
+The 15-minute task is already registered on the PC you played on? Follow
+[Get the latest save onto another PC](docs/Get-Latest-Save.md). That playbook
+updates the scripts without recreating the task, forces one backup that includes
+Xaero, and restores that point on the other PC.
 
 On the PC you **played on**:
 
@@ -66,14 +77,15 @@ across machines.
 
 ### One-click "other computer" (OneDrive users)
 
-If you sync through OneDrive, there's a shortcut for setting up a brand-new PC in one step.
-After your first Push, copy `pull-setup.ps1` and `Setup-And-Pull.bat` into your OneDrive
-`minecraft-world-backups\` folder. Then on the other PC (signed into the same OneDrive),
-just **double-click `Setup-And-Pull.bat`** — it installs the tools, registers the auto-backup
-task, and pulls your worlds in one go. Equivalent one-liner in PowerShell:
+If you sync through personal OneDrive, there's a shortcut for setting up a brand-new PC in one step.
+After your first Push, copy `pull-setup.ps1` and `Setup-And-Pull.bat` into
+`%OneDriveConsumer%\Scratch\minecraft\minecraft-world-backups\`. Then on the other PC (signed
+into the same personal OneDrive, not the work one), just **double-click `Setup-And-Pull.bat`** —
+it installs the tools, registers the auto-backup task, and pulls your worlds in one go.
+Equivalent one-liner in PowerShell:
 
 ```powershell
-iwr https://raw.githubusercontent.com/ehalsey/minecraft-stuff/main/setup.ps1 -OutFile "$env:TEMP\mc-setup.ps1"; & "$env:TEMP\mc-setup.ps1" -SyncLocation $env:OneDrive -NoPrompt; & "$env:APPDATA\.minecraft\backups\sync-backups.ps1" -Mode Pull -Location $env:OneDrive
+iwr https://raw.githubusercontent.com/ehalsey/minecraft-stuff/main/setup.ps1 -OutFile "$env:TEMP\mc-setup.ps1"; & "$env:TEMP\mc-setup.ps1" -SyncLocation (Join-Path $env:OneDriveConsumer 'Scratch\minecraft') -NoPrompt; & "$env:APPDATA\.minecraft\backups\sync-backups.ps1" -Mode Pull -Location (Join-Path $env:OneDriveConsumer 'Scratch\minecraft')
 ```
 
 ## Good to know
@@ -81,8 +93,9 @@ iwr https://raw.githubusercontent.com/ehalsey/minecraft-stuff/main/setup.ps1 -Ou
 - **Keep the repo public** — the one-line fresh-PC installer downloads over anonymous
   `raw.githubusercontent.com`. If you make the repo private it stops working; a clone +
   `setup.ps1` still works either way.
-- **Cloud folder = easiest sync:** if your shared folder is OneDrive/Dropbox, Push/Pull is
-  effectively automatic since the cloud already mirrors it between machines.
+- **Cloud folder = easiest sync:** the default shared folder is personal OneDrive
+  (`%OneDriveConsumer%\Scratch\minecraft`). Push/Pull is effectively automatic once that
+  folder has finished syncing. Do not point it at the work OneDrive.
 - **Same world on two PCs at once?** Back up on each independently and their IDs can collide
   (the timestamp still tells them apart) — fine for "play here, then there," just don't treat
   it as live two-way sync.

@@ -49,17 +49,46 @@ if (-not $Mode) {
     }
 }
 
+# Personal OneDrive (...\OneDrive\Scratch\minecraft), never the work OneDrive.
+# $env:OneDrive is the ACTO folder on a PC signed into both.
+function Get-PersonalMinecraftFolder {
+    $personal = $env:OneDriveConsumer
+    if (-not $personal) {
+        $candidate = Join-Path $env:USERPROFILE 'OneDrive'
+        if ((Test-Path $candidate) -and ($candidate -ne $env:OneDriveCommercial)) {
+            $personal = $candidate
+        }
+    }
+    if (-not $personal) { return $null }
+    return (Join-Path $personal 'Scratch\minecraft')
+}
+
+# A remembered path wins, except a bare OneDrive root. That was the old default
+# and on this PC it is the work (ACTO) OneDrive. A chosen subfolder still wins.
+function Get-RememberedSyncLocation {
+    $savedFile = Join-Path $PSScriptRoot 'sync-location.txt'
+    if (-not (Test-Path $savedFile)) { return $null }
+    $saved = (Get-Content $savedFile -Raw).Trim()
+    if (-not $saved) { return $null }
+    $bareRoots = @(
+        $env:OneDrive,
+        $env:OneDriveConsumer,
+        $env:OneDriveCommercial
+    ) | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') } | Select-Object -Unique
+    if ($bareRoots -contains $saved.TrimEnd('\')) { return $null }
+    return $saved
+}
+
 # --- pick shared location if not passed ----------------------------------------
-# Default to the location setup.ps1 remembered (sync-location.txt), else OneDrive.
+# Default: the path setup.ps1 remembered, else personal OneDrive\Scratch\minecraft.
+# The store is <that path>\minecraft-world-backups.
 if (-not $Location) {
-    $suggest = $null
-    $saved   = Join-Path $PSScriptRoot 'sync-location.txt'
-    if (Test-Path $saved) { $suggest = (Get-Content $saved -Raw).Trim() }
-    if (-not $suggest) { $suggest = $env:OneDrive }
-    if (-not $suggest) { $suggest = $env:OneDriveConsumer }
+    $suggest = Get-RememberedSyncLocation
+    if (-not $suggest) { $suggest = Get-PersonalMinecraftFolder }
     Write-Host ''
     Write-Host 'Shared location both computers can see (USB drive, network share, or'
-    Write-Host 'a cloud-synced folder like OneDrive). Examples: E:\   \\NAS\minecraft'
+    Write-Host 'a cloud-synced folder). Default is your personal OneDrive:'
+    Write-Host '  %OneDriveConsumer%\Scratch\minecraft'
     if ($suggest) { Write-Host "Press Enter to use: $suggest" -ForegroundColor DarkGray }
     $Location = Read-Host 'Path'
     if (-not $Location) {

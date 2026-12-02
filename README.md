@@ -17,7 +17,8 @@ Two setups are referenced throughout, kept in separate game directories so their
 
 `setup.ps1` installs all the backup/restore/sync scripts into `%APPDATA%\.minecraft\backups\`,
 registers the 15-minute auto-backup Scheduled Task, and remembers a shared folder so moving
-worlds between machines is one-click. Two ways to run it:
+worlds between machines is one-click. The default folder is personal OneDrive,
+`%OneDriveConsumer%\Scratch\minecraft` (not the work OneDrive). Two ways to run it:
 
 - **From a clone:** double-click `Setup-Minecraft-Utilities.bat` (or run `.\setup.ps1`).
 - **On a fresh PC with no clone** — one line in PowerShell downloads everything from GitHub:
@@ -35,16 +36,19 @@ non-interactively.
 ### `backups/` — world backup & restore (Windows / PowerShell)
 Dual-world backup/restore covering both installs (main = 26.1.2, ai = 1.21.1).
 - **`backup-world.ps1`** — timestamped `.zip` restore points; safe to run while playing
-  (skips `session.lock`, robocopy staging, keeps the last 40). Only does work when Minecraft
-  is running *or* a world changed since its last backup, so idle ticks create nothing and the
+  (skips `session.lock`, robocopy staging, keeps the last 40). Each point includes that
+  profile's saves plus Xaero waypoints, the explored world map, and Xaero settings (those
+  live outside the world folder). Only does work when Minecraft is running *or* a world,
+  waypoint, or map changed since its last backup, so idle ticks create nothing and the
   final save written on quit is still captured. Driven by a 15-minute Scheduled Task.
 - **`restore-world.ps1`** — interactive restore: pick a world set + restore point (each has a
   stable `#ID` you can type, e.g. `47`); snapshots the current state first as a safety net.
   **Close Minecraft before restoring.**
 - **`sync-backups.ps1`** — carry restore points between computers so you can pick up where you
   left off on another PC. **Push** copies this machine's backups to a shared location (USB drive,
-  network share, or a cloud-synced folder like OneDrive); **Pull** brings them onto the other
-  machine (and can launch a restore). By default only the **newest 3 per world** are moved —
+  network share, or a cloud-synced folder). The default is personal OneDrive
+  `%OneDriveConsumer%\Scratch\minecraft`, and the zips land in `minecraft-world-backups` under
+  that folder. **Pull** brings them onto the other machine (and can launch a restore). By default only the **newest 3 per world** are moved —
   enough to continue elsewhere and cheap on cloud/disk; use `-Count N` to change how many or
   `-All` for the full history. Copies are additive — nothing is deleted, so the shared store
   still accumulates a sparse offsite history — and each world's ID counter is reconciled to the
